@@ -1,4 +1,20 @@
-marker-pdf==1.10.2
-transformers==4.57.6
-markdown==3.10.2
-latex2mathml==3.79.0
+# ── Core pipeline (PDF→EPUB loop) ──
+# These are all the pipeline needs for text-based PDFs (no GPU required).
+pypdf>=4.0
+pdfminer.six>=20231228
+pypdfium2>=4.27
+Pillow>=10.0
+markdown>=3.5
+latex2mathml>=3.77
+
+# ── EPUB validation (optional but recommended) ──
+# The pipeline auto-downloads the EpubCheck jar on first run; Java is required:
+#   apt install default-jre        (Debian/Ubuntu)
+#   brew install openjdk           (macOS)
+
+# ── Original pdf2epub deps (only needed if you also use marker-pdf via main.py) ──
+# NOTE: marker-pdf downloads large AI models and benefits greatly from a GPU.
+# The loop pipeline does NOT use marker-pdf; these are listed only for the
+# upstream converter in modules/pdf2md.py.
+# marker-pdf==1.10.2
+# transformers==4.57.6
