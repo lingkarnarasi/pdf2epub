@@ -531,6 +531,13 @@ def main(args):
         with open(description_path, 'w', encoding='utf-8') as f:
             json.dump(json_data, f, indent=2)
         
+        # Sanitize file paths to prevent directory traversal
+        for chapter in json_data["chapters"]:
+            if "markdown" in chapter:
+                chapter["markdown"] = Path(chapter["markdown"]).name
+            if "css" in chapter and chapter["css"]:
+                chapter["css"] = Path(chapter["css"]).name
+
         # Review markdown files and store updated content
         chapter_contents = {}
         for chapter in json_data["chapters"]:
