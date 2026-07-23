@@ -526,8 +526,11 @@ def extract_all_images(pdf_path, images_dir):
     from pypdf import PdfReader
     from PIL import Image
     images_dir = Path(images_dir); images_dir.mkdir(parents=True, exist_ok=True)
-    reader = PdfReader(str(pdf_path))
     img_map = {}
+    try:
+        reader = PdfReader(str(pdf_path))
+    except Exception:
+        return img_map
     for i, pg in enumerate(reader.pages):
         try:
             xo = pg['/Resources']['/XObject'].get_object()
