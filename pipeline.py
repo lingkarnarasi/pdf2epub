@@ -444,9 +444,10 @@ def qa_score(pdf_path, epub_path, data, stats, jar, cover_file):
         nav_good = nav_total = 0
     toc_click = 0
     try:
+        href_pattern = re.compile(r'<a\s+href="s\d{5}-[^"]+\.xhtml"')
         for n in z.namelist():
             if n.startswith('OPS/s0') and 'contents' in n.lower():
-                toc_click = len(re.findall(r'<a\s+href="s\d{5}-[^"]+\.xhtml"', z.read(n).decode()))
+                toc_click = len(href_pattern.findall(z.read(n).decode()))
     except Exception:
         pass
     score4 += min(toc_click, 5)
