@@ -87,7 +87,7 @@ def extract_text_with_markers(element, body_size):
     return '\n'.join(lines_out), markers
 
 
-def extract_structured(pdf_path):
+def extract_structured(pdf_path, parsed_pages=None):
     """Extract PDF with font analysis → classify headings/body/quotes/footnotes."""
     from pdfminer.high_level import extract_pages
     from pdfminer.layout import LTTextContainer, LTTextLine, LTChar
@@ -98,7 +98,11 @@ def extract_structured(pdf_path):
     size_counter = Counter()
     bold_pages = defaultdict(set)
     pgno = -1
-    for page_layout in extract_pages(pdf_path):
+
+    pages_iter = parsed_pages
+    if pages_iter is None:
+        pages_iter = extract_pages(pdf_path)
+    for page_layout in pages_iter:
         pgno += 1
         for el in page_layout:
             if isinstance(el, LTTextContainer):
@@ -130,7 +134,10 @@ def extract_structured(pdf_path):
 
     # Pass 2: build structured blocks
     pages_blocks = []
-    for pno, page_layout in enumerate(extract_pages(pdf_path)):
+    pages_iter = parsed_pages
+    if pages_iter is None:
+        pages_iter = extract_pages(pdf_path)
+    for pno, page_layout in enumerate(pages_iter):
         blocks = []
         for el in page_layout:
             if not isinstance(el, LTTextContainer):
@@ -411,7 +418,7 @@ def derive_author(data, pdf_path):
 # ─────────────────────────────────────────────────────────────
 # [QA_CRITIC_AGENT] Automated measurable scoring
 # ─────────────────────────────────────────────────────────────
-def qa_score(pdf_path, epub_path, data, stats, jar, cover_file):
+def qa_score(pdf_path, epub_path, data, stats, jar, cover_file, parsed_pages=None):
     import difflib
     report = {}
     pdf_text = normalize_text(strip_toc_lines(extract_plain_text(pdf_path)))
@@ -429,9 +436,9 @@ def qa_score(pdf_path, epub_path, data, stats, jar, cover_file):
     imgs = [n for n in z.namelist() if n.startswith('OPS/images/') and not n.endswith('/') and 'cover' not in n]
     if imgs:
         score3 += 3
-    score3 += 0 if detect_tables_in_pdf(pdf_path) else 10
+    score3 += 0 if detect_tables_in_pdf(pdf_path, parsed_pages) else 10
     report['images_tables'] = (min(score3, 20), 20,
-        f"cover={'yes' if cover_file else 'no'} | {len(imgs)} content imgs | tables={'present' if detect_tables_in_pdf(pdf_path) else 'none'}")
+        f"cover={'yes' if cover_file else 'no'} | {len(imgs)} content imgs | tables={'present' if detect_tables_in_pdf(pdf_path, parsed_pages) else 'none'}")
 
     score4 = 0
     try:
@@ -509,11 +516,14 @@ def strip_toc_lines(text):
     return '\n'.join(out)
 
 
-def detect_tables_in_pdf(pdf_path):
+def detect_tables_in_pdf(pdf_path, parsed_pages=None):
     from pdfminer.high_level import extract_pages
     from pdfminer.layout import LTRect, LTLine
     try:
-        for pl in extract_pages(pdf_path):
+        pages = parsed_pages
+        if pages is None:
+            pages = extract_pages(pdf_path)
+        for pl in pages:
             if sum(1 for e in pl if isinstance(e, (LTRect, LTLine))) >= 6:
                 return True
     except Exception:
@@ -680,10 +690,12 @@ def run_pipeline(pdf_path, out_root='output', max_iter=10, target=95):
     history = []
     for it in range(1, max_iter + 1):
         print(f"\n{'─' * 50}\n[ITER {it}]\n{'─' * 50}")
-        data = extract_structured(pdf_path)
+        from pdfminer.high_level import extract_pages
+        parsed_pages = list(extract_pages(pdf_path))
+        data = extract_structured(pdf_path, parsed_pages)
         epub_path, stats, desc = build_epub(data, pdf_path, out_dir, cover_file)
         post_process(epub_path, data, cover_file)
-        total, report = qa_score(pdf_path, epub_path, data, stats, jar, cover_file)
+        total, report = qa_score(pdf_path, epub_path, data, stats, jar, cover_file, parsed_pages)
         history.append((it, total, dict(report)))
         print(f"\n[QA] SCORE = {total}/100  {'✅ PASS' if total >= target else '🔄 needs repair'}")
         for k, (s, mx, note) in report.items():
