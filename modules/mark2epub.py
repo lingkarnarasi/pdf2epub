@@ -478,6 +478,98 @@ def get_chapter_XML(work_dir: str, md_filename: str, css_filenames: list[str], c
 
 
 
+def write_epub_archive(
+    output_path: str,
+    json_data: dict,
+    title: str,
+    authors: str,
+    all_md_filenames: list,
+    all_image_filenames: list,
+    all_css_filenames: list,
+    chapter_data: dict,
+    processed_images: dict,
+    images_dir: str,
+    css_dir: str
+) -> None:
+    """Helper function to write the EPUB archive."""
+    with zipfile.ZipFile(output_path, "w") as epub:
+        # Write mimetype (must be first and uncompressed)
+        epub.writestr("mimetype", "application/epub+zip")
+
+        # Write container.xml
+        epub.writestr("META-INF/container.xml", get_container_XML(), zipfile.ZIP_DEFLATED)
+
+        # Write package.opf
+        epub.writestr("OPS/package.opf",
+            get_packageOPF_XML(
+                md_filenames=all_md_filenames,
+                image_filenames=all_image_filenames,
+                css_filenames=all_css_filenames,
+                description_data=json_data
+            ),
+            zipfile.ZIP_DEFLATED
+        )
+
+        # Write cover page
+        coverpage_data = get_coverpage_XML(title, authors)
+        epub.writestr("OPS/titlepage.xhtml", coverpage_data.encode('utf-8'), zipfile.ZIP_DEFLATED)
+
+        # Write processed chapters
+        print("Writing chapters...")
+        for i, chapter in enumerate(json_data["chapters"]):
+            print(f"  Writing chapter {i+1}/{len(json_data['chapters'])}: {chapter['markdown']}")
+            epub.writestr(
+                f"OPS/s{i:05d}-{chapter['markdown'].split('.')[0]}.xhtml",
+                chapter_data[chapter["markdown"]].encode('utf-8'),
+                zipfile.ZIP_DEFLATED
+            )
+
+        # Write processed images
+        if processed_images:
+            print(f"Writing {len(processed_images)} processed images...")
+            for image_name, image_data in processed_images.items():
+                epub.writestr(f"OPS/images/{image_name}", image_data, zipfile.ZIP_DEFLATED)
+
+        # Write TOC files
+        print("Writing table of contents...")
+        epub.writestr("OPS/TOC.xhtml",
+            get_TOC_XML(json_data["default_css"], all_md_filenames),
+            zipfile.ZIP_DEFLATED
+        )
+
+        epub.writestr("OPS/toc.ncx",
+            get_TOCNCX_XML(
+                all_md_filenames,
+                uid=json_data["metadata"].get("dc:identifier", ""),
+                title=json_data["metadata"].get("dc:title", "")
+            ),
+            zipfile.ZIP_DEFLATED
+        )
+
+        # Copy remaining images that weren't referenced in markdown
+        remaining_images = set(all_image_filenames) - set(processed_images.keys())
+        if remaining_images and os.path.exists(images_dir):
+            print(f"Writing {len(remaining_images)} additional images...")
+            for image in remaining_images:
+                with open(os.path.join(images_dir, image), "rb") as f:
+                    epub.writestr(f"OPS/images/{image}", f.read(), zipfile.ZIP_DEFLATED)
+
+        # Copy CSS files; write a default style.css for any that are missing
+        default_css_content = b"""body { font-family: serif; line-height: 1.5; margin: 5%; }
+h1, h2, h3, h4, h5, h6 { font-family: sans-serif; }
+img { max-width: 100%; height: auto; }
+pre, code { font-family: monospace; font-size: 0.9em; }
+"""
+        print(f"Writing {len(all_css_filenames)} CSS files...")
+        for css in all_css_filenames:
+            css_path = os.path.join(css_dir, css)
+            if os.path.exists(css_path):
+                with open(css_path, "rb") as f:
+                    epub.writestr(f"OPS/css/{css}", f.read(), zipfile.ZIP_DEFLATED)
+            else:
+                epub.writestr(f"OPS/css/{css}", default_css_content, zipfile.ZIP_DEFLATED)
+
+
 def convert_to_epub(markdown_dir: Path, output_path: Path) -> None:
     """
     Convert markdown files and images to EPUB format.
@@ -606,82 +698,19 @@ def main(args):
 
         # Now create the EPUB file with all prepared content
         print("\nCreating EPUB file...")
-        with zipfile.ZipFile(output_path, "w") as epub:
-            # Write mimetype (must be first and uncompressed)
-            epub.writestr("mimetype", "application/epub+zip")
-
-            # Write container.xml
-            epub.writestr("META-INF/container.xml", get_container_XML(), zipfile.ZIP_DEFLATED)
-
-            # Write package.opf
-            epub.writestr("OPS/package.opf", 
-                get_packageOPF_XML(
-                    md_filenames=all_md_filenames,
-                    image_filenames=all_image_filenames,
-                    css_filenames=all_css_filenames,
-                    description_data=json_data
-                ), 
-                zipfile.ZIP_DEFLATED
-            )
-
-            # Write cover page
-            coverpage_data = get_coverpage_XML(title, authors)
-            epub.writestr("OPS/titlepage.xhtml", coverpage_data.encode('utf-8'), zipfile.ZIP_DEFLATED)
-
-            # Write processed chapters
-            print("Writing chapters...")
-            for i, chapter in enumerate(json_data["chapters"]):
-                print(f"  Writing chapter {i+1}/{len(json_data['chapters'])}: {chapter['markdown']}")
-                epub.writestr(
-                    f"OPS/s{i:05d}-{chapter['markdown'].split('.')[0]}.xhtml",
-                    chapter_data[chapter["markdown"]].encode('utf-8'),
-                    zipfile.ZIP_DEFLATED
-                )
-
-            # Write processed images
-            if processed_images:
-                print(f"Writing {len(processed_images)} processed images...")
-                for image_name, image_data in processed_images.items():
-                    epub.writestr(f"OPS/images/{image_name}", image_data, zipfile.ZIP_DEFLATED)
-
-            # Write TOC files
-            print("Writing table of contents...")
-            epub.writestr("OPS/TOC.xhtml", 
-                get_TOC_XML(json_data["default_css"], all_md_filenames),
-                zipfile.ZIP_DEFLATED
-            )
-            
-            epub.writestr("OPS/toc.ncx",
-                get_TOCNCX_XML(
-                    all_md_filenames,
-                    uid=json_data["metadata"].get("dc:identifier", ""),
-                    title=json_data["metadata"].get("dc:title", "")
-                ),
-                zipfile.ZIP_DEFLATED
-            )
-
-            # Copy remaining images that weren't referenced in markdown
-            remaining_images = set(all_image_filenames) - set(processed_images.keys())
-            if remaining_images and os.path.exists(images_dir):
-                print(f"Writing {len(remaining_images)} additional images...")
-                for image in remaining_images:
-                    with open(os.path.join(images_dir, image), "rb") as f:
-                        epub.writestr(f"OPS/images/{image}", f.read(), zipfile.ZIP_DEFLATED)
-
-            # Copy CSS files; write a default style.css for any that are missing
-            default_css_content = b"""body { font-family: serif; line-height: 1.5; margin: 5%; }
-h1, h2, h3, h4, h5, h6 { font-family: sans-serif; }
-img { max-width: 100%; height: auto; }
-pre, code { font-family: monospace; font-size: 0.9em; }
-"""
-            print(f"Writing {len(all_css_filenames)} CSS files...")
-            for css in all_css_filenames:
-                css_path = os.path.join(css_dir, css)
-                if os.path.exists(css_path):
-                    with open(css_path, "rb") as f:
-                        epub.writestr(f"OPS/css/{css}", f.read(), zipfile.ZIP_DEFLATED)
-                else:
-                    epub.writestr(f"OPS/css/{css}", default_css_content, zipfile.ZIP_DEFLATED)
+        write_epub_archive(
+            output_path=output_path,
+            json_data=json_data,
+            title=title,
+            authors=authors,
+            all_md_filenames=all_md_filenames,
+            all_image_filenames=all_image_filenames,
+            all_css_filenames=all_css_filenames,
+            chapter_data=chapter_data,
+            processed_images=processed_images,
+            images_dir=images_dir,
+            css_dir=css_dir
+        )
 
         print(f"\nEPUB creation complete: {output_path}")
         
