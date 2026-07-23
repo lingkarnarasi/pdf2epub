@@ -7,14 +7,16 @@ import torch
                 
 
 
-def main():
+def check_device():
     if torch.cuda.is_available():
         print("CUDA is available. Using GPU for processing.")
     elif torch.mps.is_available():
         print("MPS is available. Using Apple Silicon for processing.")
     else:
         print("CUDA is not available. Using CPU for processing.")
-        
+
+
+def parse_args():
     parser = argparse.ArgumentParser(
         description='Convert PDF files to EPUB format via Markdown'
     )
@@ -53,7 +55,23 @@ def main():
         help='Skip markdown generation, use existing markdown files'
     )
     
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def get_directories(pdf_path, args_output_path):
+    if args_output_path:
+        output_path = Path(args_output_path)
+        markdown_dir = output_path / pdf_path.stem
+    else:
+        markdown_dir = pdf2md.get_default_output_dir(pdf_path)
+        output_path = markdown_dir.parent
+    return output_path, markdown_dir
+
+
+def main():
+    check_device()
+
+    args = parse_args()
     
     # Get input path
     input_path = Path(args.input_path) if args.input_path else pdf2md.get_default_input_dir()
@@ -67,12 +85,7 @@ def main():
         print(f"\nProcessing: {pdf_path.name}")
         
         # Get output directory for this PDF
-        if args.output_path:
-            output_path = Path(args.output_path)
-            markdown_dir = output_path / pdf_path.stem
-        else:
-            markdown_dir = pdf2md.get_default_output_dir(pdf_path)
-            output_path = markdown_dir.parent
+        output_path, markdown_dir = get_directories(pdf_path, args.output_path)
             
         try:
             # Check if markdown directory exists when skipping MD generation
