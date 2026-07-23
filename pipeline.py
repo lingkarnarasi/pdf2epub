@@ -87,12 +87,11 @@ def extract_text_with_markers(element, body_size):
     return '\n'.join(lines_out), markers
 
 
-def extract_structured(pdf_path):
-    """Extract PDF with font analysis → classify headings/body/quotes/footnotes."""
+def _collect_font_stats(pdf_path):
+    """Pass 1: collect global font statistics to derive thresholds."""
     from pdfminer.high_level import extract_pages
     from pdfminer.layout import LTTextContainer, LTTextLine, LTChar
 
-    # Pass 1: collect global font statistics to derive thresholds.
     # Count how many distinct pages each bold size recurs on: chapter headings
     # span many pages while title-page decorations appear on only 1–2.
     size_counter = Counter()
@@ -128,7 +127,14 @@ def extract_structured(pdf_path):
     print(f"[EXTRACTOR] body={body_size}pt | H1={h1_size}pt ({len(bold_pages.get(h1_size, []))} pages) "
           f"| H2={h2_size}pt ({len(bold_pages.get(h2_size, []))} pages) | footnote<{footnote_threshold:.1f}pt")
 
-    # Pass 2: build structured blocks
+    return body_size, footnote_threshold, h1_size, h2_size
+
+
+def _build_structured_blocks(pdf_path, body_size, footnote_threshold, h1_size, h2_size):
+    """Pass 2: build structured blocks"""
+    from pdfminer.high_level import extract_pages
+    from pdfminer.layout import LTTextContainer, LTTextLine, LTChar
+
     pages_blocks = []
     for pno, page_layout in enumerate(extract_pages(pdf_path)):
         blocks = []
@@ -178,8 +184,11 @@ def extract_structured(pdf_path):
                     btype = 'h1'
             blocks.append({'type': btype, 'size': dom_sz, 'text': text})
         pages_blocks.append((pno, blocks))
+    return pages_blocks
 
-    # Pass 3: group into chapters (split on h1), merging wrapped headings.
+
+def _group_into_chapters(pages_blocks, body_size, h1_size, h2_size):
+    """Pass 3: group into chapters (split on h1), merging wrapped headings."""
     chapters = []
     current = None
     front_matter = []
@@ -264,6 +273,15 @@ def extract_structured(pdf_path):
         'front_matter': [{'type': b['type'], 'text': clean(b['text'])} for b in front_matter],
         'chapters': ([front_chapter] + norm_chapters) if front_chapter else norm_chapters,
     }
+
+
+def extract_structured(pdf_path):
+    """Extract PDF with font analysis → classify headings/body/quotes/footnotes."""
+    body_size, footnote_threshold, h1_size, h2_size = _collect_font_stats(pdf_path)
+
+    pages_blocks = _build_structured_blocks(pdf_path, body_size, footnote_threshold, h1_size, h2_size)
+
+    return _group_into_chapters(pages_blocks, body_size, h1_size, h2_size)
 
 
 # ─────────────────────────────────────────────────────────────
