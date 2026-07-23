@@ -165,17 +165,7 @@ def get_all_filenames(the_dir, extensions=[]):
     all_files = [x for x in all_files if x.split(".")[-1] in extensions]
     return all_files
 
-def get_packageOPF_XML(md_filenames=[], image_filenames=[], css_filenames=[], description_data=None):
-    doc = minidom.Document()
-
-    package = doc.createElement('package')
-    package.setAttribute('xmlns',"http://www.idpf.org/2007/opf")
-    package.setAttribute('version',"3.0")
-    package.setAttribute('xml:lang',"en")
-    package.setAttribute("unique-identifier","pub-id")
-
-    ## Now building the metadata
-
+def build_metadata(doc, description_data):
     metadata = doc.createElement('metadata')
     metadata.setAttribute('xmlns:dc', 'http://purl.org/dc/elements/1.1/')
 
@@ -194,9 +184,9 @@ def get_packageOPF_XML(md_filenames=[], image_filenames=[], css_filenames=[], de
     modified_meta.appendChild(doc.createTextNode(datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
     metadata.appendChild(modified_meta)
 
+    return metadata
 
-    ## Now building the manifest
-
+def build_manifest(doc, md_filenames, image_filenames, css_filenames, description_data, metadata):
     manifest = doc.createElement('manifest')
 
     ## TOC.xhtml file for EPUB 3
@@ -256,8 +246,9 @@ def get_packageOPF_XML(md_filenames=[], image_filenames=[], css_filenames=[], de
         x.setAttribute('media-type',"text/css")
         manifest.appendChild(x)
 
-    ## Now building the spine
+    return manifest
 
+def build_spine(doc, md_filenames):
     spine = doc.createElement('spine')
     spine.setAttribute('toc', "ncx")
 
@@ -271,13 +262,33 @@ def get_packageOPF_XML(md_filenames=[], image_filenames=[], css_filenames=[], de
         x.setAttribute('linear',"yes")
         spine.appendChild(x)
 
+    return spine
+
+
+def get_packageOPF_XML(md_filenames=[], image_filenames=[], css_filenames=[], description_data=None):
+    doc = minidom.Document()
+
+    package = doc.createElement('package')
+    package.setAttribute('xmlns',"http://www.idpf.org/2007/opf")
+    package.setAttribute('version',"3.0")
+    package.setAttribute('xml:lang',"en")
+    package.setAttribute("unique-identifier","pub-id")
+
+    ## Now building the metadata
+    metadata = build_metadata(doc, description_data)
+
+    ## Now building the manifest
+    manifest = build_manifest(doc, md_filenames, image_filenames, css_filenames, description_data, metadata)
+
+    ## Now building the spine
+    spine = build_spine(doc, md_filenames)
+
     guide = doc.createElement('guide')
     x = doc.createElement('reference')
     x.setAttribute('type',"cover")
     x.setAttribute('title',"Cover image")
     x.setAttribute('href',"titlepage.xhtml")
     guide.appendChild(x)
-
 
     package.appendChild(metadata)
     package.appendChild(manifest)
