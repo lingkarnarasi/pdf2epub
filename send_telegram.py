@@ -52,21 +52,28 @@ def _post_form(token, method, fields=None, files=None):
 def send_epub(epub_path, chat_id, caption=""):
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
-        print("❌ TELEGRAM_BOT_TOKEN env var not set. Aborting.", file=sys.stderr)
-        print("   Create one via @BotFather, then: export TELEGRAM_BOT_TOKEN=...", file=sys.stderr)
-        sys.exit(2)
+        print("Error: TELEGRAM_BOT_TOKEN not found in environment.")
+        return False
+
+    print(f"Uploading {epub_path} to Telegram...")
+
     epub_path = Path(epub_path)
     if not epub_path.is_file():
         print(f"❌ File not found: {epub_path}", file=sys.stderr)
-        sys.exit(2)
-    files = {"document": (epub_path.name, epub_path.read_bytes())}
+        return False
+
+    with open(epub_path, "rb") as f:
+        file_data = f.read()
+
+    files = {"document": (epub_path.name, file_data)}
     res = _post_form(token, "sendDocument", fields={"chat_id": chat_id, "caption": caption}, files=files)
     if res.get("ok"):
         doc = res["result"].get("document", {})
         print(f"✅ Sent {doc.get('file_name')} ({round(doc.get('file_size', 0)/1024, 1)} KB) to chat {chat_id}")
+        return True
     else:
         print(f"❌ Telegram error: {res.get('description')}", file=sys.stderr)
-        sys.exit(1)
+        return False
 
 
 def main():
@@ -79,7 +86,9 @@ def main():
     if not args.chat_id:
         print("❌ --chat-id not given and TELEGRAM_CHAT_ID not set.", file=sys.stderr)
         sys.exit(2)
-    send_epub(args.epub, args.chat_id, args.caption)
+
+    if not send_epub(args.epub, args.chat_id, args.caption):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
