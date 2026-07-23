@@ -1,28 +1,22 @@
 #!/usr/bin/env python3
 """
-PDF2EPUB Markdown Postprocessing Template
+PDF2EPUB Markdown Postprocessor
 
-This template is used to analyze markdown content and generate a customized
-postprocessing script that fixes common error patterns while preserving
+This script processes markdown content using a set of document-specific fixes
+provided in a JSON file. It fixes common error patterns while preserving
 markdown formatting and content integrity.
-
-Instructions for AI:
-1. Analyze the provided markdown section for common error patterns
-2. Define regex patterns to identify these errors
-3. Provide safe replacement patterns that preserve markdown formatting
-4. Return a complete script with the patterns and fixes
 
 IMPORTANT:
 - Do not modify actual content or meaning
 - Preserve all markdown formatting
-- Ensure filename and location remain unchanged
 - Validate all regex patterns before replacing
 - Use non-destructive transformations only
-
-Send ONLY the python script content back to the user. your answer should exclusively contain the script which can be directly run by the user and have the input filename and the output filename with the appropriate absolute path hard-coded.
 """
 
 import re
+import argparse
+import json
+import sys
 from pathlib import Path
 from typing import List, Tuple, Dict
 import logging
@@ -145,33 +139,51 @@ class MarkdownPostprocessor:
             logger.error(f"Error processing {filepath}: {str(e)}")
             return False
 
-def main():
+def get_processor_from_json(fixes_json_path: Path) -> MarkdownPostprocessor:
     """
-    AI INSTRUCTIONS:
-    Replace this function with specific fixes for the analyzed markdown content.
-    Include regex patterns and replacements that address identified issues.
+    Load document-specific fixes from a JSON file and return a configured MarkdownPostprocessor.
     """
     processor = MarkdownPostprocessor()
     
-    # Example fixes (AI should replace these with document-specific fixes):
-    processor.add_fix(MarkdownFix(
-        name="fix_excessive_newlines",
-        pattern=r"\n{3,}",
-        replacement="\n\n",
-        description="Replace excessive newlines with double newlines"
-    ))
-    
-    # Add more fixes here based on analysis...
-    
+    try:
+        with open(fixes_json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+
+        patterns = data.get("patterns", [])
+        if not patterns:
+            logger.warning(f"No patterns found in {fixes_json_path}")
+
+        for p in patterns:
+            try:
+                fix = MarkdownFix(
+                    name=p["pattern_id"],
+                    pattern=p["regex"],
+                    replacement=p["replacement"],
+                    description=p["description"]
+                )
+                processor.add_fix(fix)
+            except KeyError as e:
+                logger.error(f"Missing required field {e} in pattern: {p}")
+
+    except Exception as e:
+        logger.error(f"Error loading fixes from {fixes_json_path}: {e}")
+
     return processor
 
-if __name__ == "__main__":
-    # Get processor with document-specific fixes
-    processor = main()
+def main():
+    parser = argparse.ArgumentParser(description="Postprocess markdown using document-specific fixes.")
+    parser.add_argument("input_file", type=Path, help="Path to the markdown file to process.")
+    parser.add_argument("--fixes", type=Path, required=True, help="Path to the JSON file containing regex fixes.")
+
+    args = parser.parse_args()
     
-    # Process the markdown file
-    input_file = Path("input.md")  # AI should use actual filename
-    if processor.process_file(input_file):
+    processor = get_processor_from_json(args.fixes)
+
+    if processor.process_file(args.input_file):
         logger.info("Postprocessing completed successfully")
     else:
         logger.error("Postprocessing failed")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
