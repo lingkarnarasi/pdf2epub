@@ -464,11 +464,13 @@ def qa_score(pdf_path, epub_path, data, stats, jar, cover_file):
 
     fn_defs = set(); fn_refs = []
     try:
+        fn_def_pat = re.compile(r'id="fn(\d+)"')
+        fn_ref_pat = re.compile(r'href="[^"]*#fn(\d+)"')
         for n in z.namelist():
             if n.startswith('OPS/s0') and n.endswith('.xhtml'):
                 html = z.read(n).decode()
-                fn_defs.update(re.findall(r'id="fn(\d+)"', html))
-                fn_refs.extend(re.findall(r'href="[^"]*#fn(\d+)"', html))
+                fn_defs.update(fn_def_pat.findall(html))
+                fn_refs.extend(fn_ref_pat.findall(html))
     except Exception:
         pass
     matched = sum(1 for r in fn_refs if r in fn_defs)
