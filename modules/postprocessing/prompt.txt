@@ -24,6 +24,7 @@ PROVIDE YOUR RESPONSE ONLY AS A JSON OBJECT WITH THIS STRUCTURE:
             "pattern_id": "unique_identifier",
             "description": "Brief description of the error pattern",
             "regex": "regex_pattern_to_match_error",
+            "replacement": "replacement_string_to_fix_the_error",
             "severity": "high|medium|low",
             "category": "formatting|ocr|structure|whitespace|other",
             "example": "Example of the pattern from the text"
