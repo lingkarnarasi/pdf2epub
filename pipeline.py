@@ -98,7 +98,11 @@ def extract_structured(pdf_path):
     size_counter = Counter()
     bold_pages = defaultdict(set)
     pgno = -1
-    for page_layout in extract_pages(pdf_path):
+
+    # Cache parsed pages to avoid double parsing overhead
+    page_layouts = list(extract_pages(pdf_path))
+
+    for page_layout in page_layouts:
         pgno += 1
         for el in page_layout:
             if isinstance(el, LTTextContainer):
@@ -130,7 +134,7 @@ def extract_structured(pdf_path):
 
     # Pass 2: build structured blocks
     pages_blocks = []
-    for pno, page_layout in enumerate(extract_pages(pdf_path)):
+    for pno, page_layout in enumerate(page_layouts):
         blocks = []
         for el in page_layout:
             if not isinstance(el, LTTextContainer):
