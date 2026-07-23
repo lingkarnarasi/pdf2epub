@@ -676,12 +676,15 @@ pre, code { font-family: monospace; font-size: 0.9em; }
 """
             print(f"Writing {len(all_css_filenames)} CSS files...")
             for css in all_css_filenames:
-                css_path = os.path.join(css_dir, css)
+                safe_css = os.path.basename(css)
+                if not safe_css:
+                    continue
+                css_path = os.path.join(css_dir, safe_css)
                 if os.path.exists(css_path):
                     with open(css_path, "rb") as f:
-                        epub.writestr(f"OPS/css/{css}", f.read(), zipfile.ZIP_DEFLATED)
+                        epub.writestr(f"OPS/css/{safe_css}", f.read(), zipfile.ZIP_DEFLATED)
                 else:
-                    epub.writestr(f"OPS/css/{css}", default_css_content, zipfile.ZIP_DEFLATED)
+                    epub.writestr(f"OPS/css/{safe_css}", default_css_content, zipfile.ZIP_DEFLATED)
 
         print(f"\nEPUB creation complete: {output_path}")
         
