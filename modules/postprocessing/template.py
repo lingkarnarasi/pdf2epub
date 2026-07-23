@@ -161,6 +161,55 @@ def main():
         description="Replace excessive newlines with double newlines"
     ))
     
+    processor.add_fix(MarkdownFix(
+        name="fix_broken_sentences",
+        pattern=r"([a-z,])\n([a-z])",
+        replacement=r"\1 \2",
+        description="Fix misplaced line breaks that split sentences inappropriately"
+    ))
+
+    processor.add_fix(MarkdownFix(
+        name="fix_missing_header_space",
+        pattern=r"^(#+)([^#\s])",
+        replacement=r"\1 \2",
+        description="Ensure there is a space after header symbols"
+    ))
+
+    processor.add_fix(MarkdownFix(
+        name="fix_missing_list_space",
+        pattern=r"^(\s*(?:[-*+]|\d+\.))([A-Za-z0-9])",
+        replacement=r"\1 \2",
+        description="Ensure there is a space after list markers"
+    ))
+
+    processor.add_fix(MarkdownFix(
+        name="fix_bold_formatting",
+        pattern=r"\*\* *([^*]+?) *\*\*",
+        replacement=r"**\1**",
+        description="Remove unwanted spaces inside bold formatting"
+    ))
+
+    processor.add_fix(MarkdownFix(
+        name="fix_italic_formatting",
+        pattern=r"_ *([^_]+?) *_",
+        replacement=r"_\1_",
+        description="Remove unwanted spaces inside italic formatting"
+    ))
+
+    processor.add_fix(MarkdownFix(
+        name="fix_broken_links",
+        pattern=r"\[([^\]]+)\]\s+\(([^)]+)\)",
+        replacement=r"[\1](\2)",
+        description="Fix unwanted whitespace or newlines between link text and URL"
+    ))
+
+    processor.add_fix(MarkdownFix(
+        name="fix_multiple_spaces",
+        pattern=r"(?<=[a-zA-Z.,!?]) {2,}(?=[a-zA-Z])",
+        replacement=" ",
+        description="Replace multiple spaces between words with a single space"
+    ))
+
     # Add more fixes here based on analysis...
     
     return processor
