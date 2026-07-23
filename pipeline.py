@@ -486,7 +486,7 @@ def qa_score(pdf_path, epub_path, data, stats, jar, cover_file):
 
 def normalize_text(t):
     t = re.sub(r'[\s\n]+', ' ', t.lower())
-    return re.sub(r'[^a-z0-9 ]', '', t)
+    return re.sub(r'[^a-z0-9 ]', '', t).strip()
 
 
 def extract_plain_text(pdf_path):
