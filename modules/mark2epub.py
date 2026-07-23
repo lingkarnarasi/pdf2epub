@@ -298,6 +298,8 @@ def get_container_XML():
 
 def get_coverpage_XML(title, authors):
     """Generate a simple cover page with title and optional author input."""
+    escaped_title = xml_escape(title)
+    escaped_authors = xml_escape(authors)
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
@@ -334,8 +336,8 @@ p {{
 </head>
 <body>
     <div class="cover">
-        <h1>{title}</h1>
-        <p>{authors}</p>
+        <h1>{escaped_title}</h1>
+        <p>{escaped_authors}</p>
     </div>
 </body>
 </html>"""
