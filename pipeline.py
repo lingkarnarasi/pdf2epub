@@ -522,41 +522,47 @@ def detect_tables_in_pdf(pdf_path):
 
 
 def extract_all_images(pdf_path, images_dir):
-    """Extract every embedded image, return {page_idx(0-based): [filename]}."""
+    """
+    Ekstrak semua gambar dari PDF.
+    Kembalikan list of dict: [{'name': 'img1.png', 'page': 1}, ...]
+    """
     from pypdf import PdfReader
     from PIL import Image
     images_dir = Path(images_dir); images_dir.mkdir(parents=True, exist_ok=True)
-    reader = PdfReader(str(pdf_path))
-    img_map = {}
-    for i, pg in enumerate(reader.pages):
-        try:
-            xo = pg['/Resources']['/XObject'].get_object()
-        except Exception:
-            continue
-        for name, obj in xo.items():
+    images_info = []
+    try:
+        reader = PdfReader(str(pdf_path))
+        for i, pg in enumerate(reader.pages):
             try:
-                o = obj.get_object()
-                if o.get('/Subtype') != '/Image':
-                    continue
-                w, h = int(o['/Width']), int(o['/Height'])
-                if w * h < 50000:
-                    continue
-                data = o.get_data()
-                filt = str(o.get('/Filter', ''))
-                fname = f"img_p{i+1:03d}.jpg"
-                if 'DCTDecode' in filt and len(data) < w * h * 3:
-                    (images_dir / fname).write_bytes(data)
-                else:
-                    cs = str(o.get('/ColorSpace', '/DeviceRGB'))
-                    mode = 'L' if 'Gray' in cs else ('CMYK' if 'CMYK' in cs else 'RGB')
-                    img = Image.frombytes(mode, (w, h), data)
-                    if mode != 'RGB':
-                        img = img.convert('RGB')
-                    (images_dir / fname).save(images_dir / fname, 'JPEG', quality=90)
-                img_map.setdefault(i, []).append(fname)
+                xo = pg['/Resources']['/XObject'].get_object()
             except Exception:
                 continue
-    return img_map
+            for name, obj in xo.items():
+                try:
+                    o = obj.get_object()
+                    if o.get('/Subtype') != '/Image':
+                        continue
+                    w, h = int(o['/Width']), int(o['/Height'])
+                    if w * h < 50000:
+                        continue
+                    data = o.get_data()
+                    filt = str(o.get('/Filter', ''))
+                    fname = f"img_p{i+1:03d}.jpg"
+                    if 'DCTDecode' in filt and len(data) < w * h * 3:
+                        (images_dir / fname).write_bytes(data)
+                    else:
+                        cs = str(o.get('/ColorSpace', '/DeviceRGB'))
+                        mode = 'L' if 'Gray' in cs else ('CMYK' if 'CMYK' in cs else 'RGB')
+                        img = Image.frombytes(mode, (w, h), data)
+                        if mode != 'RGB':
+                            img = img.convert('RGB')
+                        (images_dir / fname).save(images_dir / fname, 'JPEG', quality=90)
+                    images_info.append({'name': fname, 'page': i})
+                except Exception:
+                    continue
+    except Exception:
+        pass
+    return images_info
 
 
 def extract_epub_text(epub_path, skip_contents=True):
