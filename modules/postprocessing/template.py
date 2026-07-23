@@ -146,14 +146,9 @@ class MarkdownPostprocessor:
             return False
 
 def main():
-    """
-    AI INSTRUCTIONS:
-    Replace this function with specific fixes for the analyzed markdown content.
-    Include regex patterns and replacements that address identified issues.
-    """
     processor = MarkdownPostprocessor()
     
-    # Example fixes (AI should replace these with document-specific fixes):
+    # 1. Whitespace: Excessive newlines
     processor.add_fix(MarkdownFix(
         name="fix_excessive_newlines",
         pattern=r"\n{3,}",
@@ -161,7 +156,53 @@ def main():
         description="Replace excessive newlines with double newlines"
     ))
     
-    # Add more fixes here based on analysis...
+    # 2. Structure: Misplaced line breaks splitting sentences (hyphenated)
+    processor.add_fix(MarkdownFix(
+        name="fix_broken_hyphenated_words",
+        pattern=r"(?<=[a-z])-\n(?=[a-z])",
+        replacement="",
+        description="Fix hyphenated words split across lines"
+    ))
+
+    # 3. Formatting: Repeated punctuation marks (excluding ellipses)
+    processor.add_fix(MarkdownFix(
+        name="fix_repeated_punctuation",
+        pattern=r"([,;?!])\1+",
+        replacement=r"\1",
+        description="Remove repeated punctuation marks"
+    ))
+
+    # 4. Whitespace: Multiple spaces between words
+    processor.add_fix(MarkdownFix(
+        name="fix_multiple_spaces",
+        pattern=r"(?<=\S) {2,}(?=\S)",
+        replacement=" ",
+        description="Replace multiple spaces between words with a single space"
+    ))
+
+    # 5. Formatting: Missing space after header
+    processor.add_fix(MarkdownFix(
+        name="fix_header_spacing",
+        pattern=r"^(#{1,6})(?=[^\s#])",
+        replacement=r"\1 ",
+        description="Ensure there is a space after header hashes"
+    ))
+
+    # 6. Formatting: Inconsistent list items
+    processor.add_fix(MarkdownFix(
+        name="fix_list_spacing",
+        pattern=r"^([\*\-\+]|\d+\.)(?=[^\s])",
+        replacement=r"\1 ",
+        description="Ensure there is a space after list markers"
+    ))
+
+    # 7. Whitespace: Extraneous spaces before punctuation
+    processor.add_fix(MarkdownFix(
+        name="fix_spaced_punctuation",
+        pattern=r" +([.,;:?!])",
+        replacement=r"\1",
+        description="Remove spaces before punctuation"
+    ))
     
     return processor
 
